@@ -29,6 +29,11 @@ Google DeepMind's Formal Conjectures repository. Paper: https://doi.org/10.5281/
    explicitly to $\mathbb{C}$, $\mathbb{R}$, $\mathbb{Q}$, and $\mathbb{Z}$), no ancilla-free
    pair-source graph on $K_4$ realizes $|\mathrm{AME}(4,3)\rangle = \sum_{i,j \in \mathbb{F}_3}
    |i, j, i+j, i+2j\rangle$, nor any state in its $GL_3(\alpha)^{\otimes 4}$ SLOCC orbit.
+5. **Three-photon plus single-photon sources (`hyper31_ame43_has_solution`)**:
+   With three-photon sources on the triples of paths and single-photon sources on the paths, the
+   model amplitude (sum over the five perfect matchings of that hypergraph, `hyper31ModelAmp`)
+   equals $|\mathrm{AME}(4,3)\rangle$ with all weights in $\{0,1\}$, over every commutative ring.
+   Corrected 2026-12-05; see Section 7 and `CHANGELOG.md`.
 
 All proofs are solver-free, `0 sorry`, `0 native_decide`, using only the standard Lean axioms.
 -/
@@ -695,17 +700,38 @@ theorem ame43_no_solution_int :
     ¬ ∃ W : WeightsN 4 3 ℤ, RealizesTarget4 3 W ame43Target :=
   ame43_no_pair_source_solution (by decide)
 
-/-! ## 7. Constructive $(3+1)$-Hypergraph $\{0,1\}$ Rescue Witness (`Model C1`)
+/-! ## 7. Three-photon plus single-photon sources on four paths
 
-While ancilla-free pair sources (`Model A`) cannot realize $|\mathrm{AME}(4,3)\rangle$ over any
-integral domain, allowing 3-photon + 1-photon coherent sources (`Model C1`, 4 partitions
-$v^{(r)} \otimes H^{(r)}$) realizes $|\mathrm{AME}(4,3)\rangle$ exact over $\{0,1\} \subset \alpha$
-in every commutative ring $\alpha$! -/
+Model: a three-photon source on each triple of paths, with weight `Hs r a b c` when it emits into the
+three paths other than `r` (in increasing order) in modes `a b c`, and a single-photon source on each
+path `r`, with weight `Vs r m` when it emits in mode `m`. Post-selecting one photon in each of the
+four paths, the accepted emission patterns are the perfect matchings of the hypergraph on four
+vertices whose edges are the four 3-element subsets and the four singletons. There are exactly five:
+one triple together with the single-photon source on the remaining path (four choices of `r`), and
+the four single-photon sources together. The amplitude of a colouring is the sum, over these five
+perfect matchings, of the product of the weights of their edges (`hyper31ModelAmp`).
 
-/-- The $\{0,1\}$ 3-photon hyperedge tensor $H^{(r)}$ for partition $r \in \{0,1,2,3\}$. -/
+Correction (2026-12-05). An earlier version of this section summed only the four triple+single
+matchings and let the triple avoiding path 0 emit `000`. In the model, the matching made of the four
+single-photon sources also contributes to `|0000⟩`, so that construction gives amplitude 2 there,
+not 1. The weights below no longer put `000` in that triple; `|0000⟩` comes from the four singles,
+and the theorem is stated for the full five-matching model amplitude. -/
+
+/-- Amplitude of the four-path model with three-photon and single-photon sources, for arbitrary
+weights `Vs`, `Hs`: the sum over the five perfect matchings described above. -/
+def hyper31ModelAmp {α : Type*} [CommRing α] (Vs : V 4 → Fin 3 → α)
+    (Hs : V 4 → Fin 3 → Fin 3 → Fin 3 → α) (ι : V 4 → Fin 3) : α :=
+  Vs 0 (ι 0) * Hs 0 (ι 1) (ι 2) (ι 3) +
+  Vs 1 (ι 1) * Hs 1 (ι 0) (ι 2) (ι 3) +
+  Vs 2 (ι 2) * Hs 2 (ι 0) (ι 1) (ι 3) +
+  Vs 3 (ι 3) * Hs 3 (ι 0) (ι 1) (ι 2) +
+  Vs 0 (ι 0) * Vs 1 (ι 1) * Vs 2 (ι 2) * Vs 3 (ι 3)
+
+/-- The $\{0,1\}$ three-photon weights $H^{(r)}$: the triple avoiding path `r` emits the nonzero
+codewords whose zero is at `r`. The codeword `0000` is produced by the four single-photon sources. -/
 def hyper31H (r : V 4) (a b c : Fin 3) : ℕ :=
   if r.1 = 0 then
-    if (a.1 = 0 ∧ b.1 = 0 ∧ c.1 = 0) ∨ (a.1 = 1 ∧ b.1 = 1 ∧ c.1 = 2) ∨ (a.1 = 2 ∧ b.1 = 2 ∧ c.1 = 1) then 1 else 0
+    if (a.1 = 1 ∧ b.1 = 1 ∧ c.1 = 2) ∨ (a.1 = 2 ∧ b.1 = 2 ∧ c.1 = 1) then 1 else 0
   else if r.1 = 1 then
     if (a.1 = 1 ∧ b.1 = 1 ∧ c.1 = 1) ∨ (a.1 = 2 ∧ b.1 = 2 ∧ c.1 = 2) then 1 else 0
   else if r.1 = 2 then
@@ -713,41 +739,39 @@ def hyper31H (r : V 4) (a b c : Fin 3) : ℕ :=
   else
     if (a.1 = 1 ∧ b.1 = 1 ∧ c.1 = 2) ∨ (a.1 = 2 ∧ b.1 = 2 ∧ c.1 = 1) then 1 else 0
 
-/-- The $\{0,1\}$ 1-photon coherent vacuum-mode vector $v^{(r)} = (1, 0, 0)$. -/
+/-- The $\{0,1\}$ single-photon weights $v^{(r)} = (1, 0, 0)$: every single-photon source emits in
+mode 0. -/
 def hyper31V (_r : V 4) (m : Fin 3) : ℕ :=
   if m.1 = 0 then 1 else 0
 
-/-- Amplitude of the $(3+1)$-hypergraph witness in any commutative ring $\alpha$. -/
-def hyper31Amp {α : Type*} [CommRing α] (ι : V 4 → Fin 3) : α :=
-  (hyper31V 0 (ι 0) : α) * (hyper31H 0 (ι 1) (ι 2) (ι 3) : α) +
-  (hyper31V 1 (ι 1) : α) * (hyper31H 1 (ι 0) (ι 2) (ι 3) : α) +
-  (hyper31V 2 (ι 2) : α) * (hyper31H 2 (ι 0) (ι 1) (ι 3) : α) +
-  (hyper31V 3 (ι 3) : α) * (hyper31H 3 (ι 0) (ι 1) (ι 2) : α)
-
-/-- Pure-kernel decidable check over all $3^4 = 81$ qutrit basis states. -/
+/-- Kernel check (`decide`) of the five-matching sum over all $3^4 = 81$ colourings, in `ℕ`. -/
 theorem hyper31_ame43_nat_verified :
     ∀ c0 c1 c2 c3 : Fin 3,
       hyper31V 0 c0 * hyper31H 0 c1 c2 c3 +
       hyper31V 1 c1 * hyper31H 1 c0 c2 c3 +
       hyper31V 2 c2 * hyper31H 2 c0 c1 c3 +
-      hyper31V 3 c3 * hyper31H 3 c0 c1 c2 =
+      hyper31V 3 c3 * hyper31H 3 c0 c1 c2 +
+      hyper31V 0 c0 * hyper31V 1 c1 * hyper31V 2 c2 * hyper31V 3 c3 =
       (if c2 = c0 + c1 ∧ c3 = c0 + 2 * c1 then 1 else 0) := by
   decide
 
-/-- Over EVERY commutative ring $\alpha$, the $\{0,1\}$ $(3+1)$-hypergraph witness
-reproduces $|\mathrm{AME}(4,3)\rangle$ with zero error across all $81$ basis states. -/
+/-- Over every commutative ring $\alpha$, the model amplitude `hyper31ModelAmp` with the
+$\{0,1\}$ weights `hyper31V`, `hyper31H` equals $|\mathrm{AME}(4,3)\rangle$ on all 81 colourings. -/
 theorem hyper31_ame43_has_solution {α : Type*} [CommRing α] :
-    ∀ ι : V 4 → Fin 3, hyper31Amp (α := α) ι = ame43Target ι := by
+    ∀ ι : V 4 → Fin 3,
+      hyper31ModelAmp (fun r m => (hyper31V r m : α)) (fun r a b c => (hyper31H r a b c : α)) ι =
+        ame43Target ι := by
   intro ι
   have hnat := hyper31_ame43_nat_verified (ι 0) (ι 1) (ι 2) (ι 3)
   have hcast : ((hyper31V 0 (ι 0) * hyper31H 0 (ι 1) (ι 2) (ι 3) +
       hyper31V 1 (ι 1) * hyper31H 1 (ι 0) (ι 2) (ι 3) +
       hyper31V 2 (ι 2) * hyper31H 2 (ι 0) (ι 1) (ι 3) +
-      hyper31V 3 (ι 3) * hyper31H 3 (ι 0) (ι 1) (ι 2) : ℕ) : α) =
+      hyper31V 3 (ι 3) * hyper31H 3 (ι 0) (ι 1) (ι 2) +
+      hyper31V 0 (ι 0) * hyper31V 1 (ι 1) * hyper31V 2 (ι 2) * hyper31V 3 (ι 3) : ℕ) : α) =
       ((if ι 2 = ι 0 + ι 1 ∧ ι 3 = ι 0 + 2 * ι 1 then (1 : ℕ) else 0 : ℕ) : α) :=
     congrArg Nat.cast hnat
   push_cast at hcast
-  rw [ame43Target, hyper31Amp]
+  rw [ame43Target, hyper31ModelAmp]
   split_ifs at hcast ⊢ <;> simpa using hcast
 
 #print axioms ghz43_has_solution
